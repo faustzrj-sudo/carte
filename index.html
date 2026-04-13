@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#0a0a0a"/>
+  <meta name="description" content="Le tue carte fedeltà, sempre con te. Funziona offline."/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Carte"/>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icons/icon-192.png"/>
+  <title>Carte Fedeltà</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --bg2: #181818;
+      --bg3: #222222;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.15);
+      --text: #f0f0f0;
+      --text2: #888;
+      --text3: #555;
+      --accent: #e8ff47;
+      --accent-dim: rgba(232,255,71,0.12);
+      --danger: #ff5555;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    /* LAYOUT */
+    #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+    .header {
+      padding: calc(var(--safe-top) + 14px) 20px 14px;
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .header h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.3px; }
+    .header-right { display: flex; gap: 8px; }
+
+    .search-wrap {
+      padding: 10px 16px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .search-inner {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 0 12px;
+    }
+    .search-inner svg { flex-shrink: 0; opacity: .4; }
+    .search-inner input {
+      flex: 1; border: none; background: transparent;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px; color: var(--text);
+      padding: 9px 0; outline: none;
+    }
+    .search-inner input::placeholder { color: var(--text3); }
+
+    .cards-list {
+      flex: 1; overflow-y: auto;
+      padding: 12px 16px calc(var(--safe-bottom) + 80px);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* INSTALL BANNER */
+    #installBanner {
+      margin-bottom: 12px;
+      background: var(--accent-dim);
+      border: 1px solid rgba(232,255,71,0.25);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: none;
+      align-items: center; gap: 12px;
+    }
+    #installBanner .ib-icon { font-size: 24px; flex-shrink: 0; }
+    #installBanner .ib-text { flex: 1; }
+    #installBanner .ib-text strong { display: block; font-size: 13px; font-weight: 600; color: var(--accent); }
+    #installBanner .ib-text span { font-size: 12px; color: var(--text2); }
+    #installBanner .ib-btn {
+      background: var(--accent); color: #000; border: none;
+      border-radius: 8px; padding: 6px 12px;
+      font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+      cursor: pointer; flex-shrink: 0;
+    }
+    #installBanner.show { display: flex; }
+
+    /* CARD ITEMS */
+    .card-item {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 8px;
+      display: flex; align-items: center; gap: 14px;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+      position: relative; overflow: hidden;
+    }
+    .card-item:active { transform: scale(0.98); }
+    .card-item::before {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0;
+      width: 3px; border-radius: 0 2px 2px 0;
+    }
+    .card-logo {
+      width: 46px; height: 46px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; flex-shrink: 0;
+    }
+    .card-info { flex: 1; min-width: 0; }
+    .card-name { font-size: 15px; font-weight: 600; margin-bottom: 2px; }
+    .card-num { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text2); }
+    .card-meta { display: flex; gap: 6px; margin-top: 5px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px; font-weight: 500;
+      padding: 2px 8px; border-radius: 999px;
+      background: var(--bg3); color: var(--text2);
+    }
+    .badge.pts { background: var(--accent-dim); color: var(--accent); }
+    .card-arrow { color: var(--text3); font-size: 18px; flex-shrink: 0; }
+
+    /* EMPTY */
+    .empty {
+      text-align: center; padding: 80px 32px;
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+    .empty-icon { font-size: 52px; opacity: .25; }
+    .empty-title { font-size: 17px; font-weight: 600; color: var(--text2); }
+    .empty-sub { font-size: 14px; color: var(--text3); line-height: 1.6; }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      bottom: calc(var(--safe-bottom) + 24px);
+      right: 20px;
+      width: 56px; height: 56px;
+      background: var(--accent);
+      border: none; border-radius: 50%;
+      font-size: 28px; font-weight: 300;
+      color: #000; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 20px rgba(232,255,71,0.35);
+      transition: transform 0.15s, box-shadow 0.15s;
+      z-index: 50;
+    }
+    .fab:active { transform: scale(0.93); box-shadow: 0 2px 10px rgba(232,255,71,0.2); }
+
+    /* BOTTOM SHEET */
+    .sheet-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      z-index: 100; display: none; align-items: flex-end;
+      backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    }
+    .sheet-overlay.open { display: flex; }
+    .sheet {
+      background: var(--bg2); border-radius: 24px 24px 0 0;
+      width: 100%; max-height: 92vh;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 0 20px calc(var(--safe-bottom) + 24px);
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.32,0.72,0,1);
+    }
+    .sheet-overlay.open .sheet { transform: translateY(0); }
+    .sheet-handle {
+      width: 36px; height: 4px; border-radius: 2px;
+      background: var(--border2); margin: 14px auto 20px;
+    }
+    .sheet-title { font-size: 18px; font-weight: 600; margin-bottom: 20px; }
+
+    /* FORM */
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 13px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%;
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 11px 14px;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text);
+      outline: none; transition: border-color 0.15s;
+      -webkit-appearance: none;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+      border-color: var(--border2);
+    }
+    .form-group select option { background: var(--bg3); }
+    .form-group textarea { resize: vertical; min-height: 72px; }
+
+    .scan-btn {
+      width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 11px 14px;
+      background: var(--bg3); border: 1px dashed var(--border2);
+      border-radius: var(--radius-sm); cursor: pointer;
+      font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--accent);
+      font-weight: 500; margin-bottom: 4px;
+      transition: background 0.15s;
+    }
+    .scan-btn:hover { background: var(--bg); }
+
+    .color-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cdot {
+      width: 30px; height: 30px; border-radius: 50%;
+      cursor: pointer; border: 3px solid transparent;
+      transition: transform 0.1s;
+    }
+    .cdot.sel { border-color: white; transform: scale(1.15); }
+    .icon-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .ibox {
+      width: 38px; height: 38px; border-radius: 10px;
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; cursor: pointer;
+      background: var(--bg3);
+      transition: border-color 0.1s, background 0.1s;
+    }
+    .ibox.sel { border-color: var(--accent); background: var(--accent-dim); }
+
+    .btn-save {
+      width: 100%; padding: 14px;
+      background: var(--accent); color: #000;
+      border: none; border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px; font-weight: 700;
+      cursor: pointer; margin-top: 8px;
+      transition: opacity 0.15s;
+    }
+    .btn-save:active { opacity: .8; }
+    .btn-del {
+      width: 100%; padding: 12px;
+      background: transparent; color: var(--danger);
+      border: 1px solid rgba(255,85,85,0.3);
+      border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px; cursor: pointer;
+      margin-top: 8px; display: none;
+    }
+    .btn-ghost {
+      width: 100%; padding: 12px;
+      background: transparent; color: var(--text2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px; cursor: pointer; margin-top: 8px;
+    }
+
+    /* DETAIL SHEET */
+    .card-hero {
+      border-radius: var(--radius); padding: 24px 20px;
+      text-align: center; margin-bottom: 16px;
+    }
+    .card-hero .hero-icon { font-size: 52px; margin-bottom: 10px; }
+    .card-hero .hero-name { font-size: 22px; font-weight: 700; letter-spacing: -0.3px; }
+    .card-hero .hero-num { font-family: 'DM Mono', monospace; font-size: 13px; margin-top: 4px; opacity: .6; }
+
+    .code-tabs {
+      display: flex; gap: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden; margin-bottom: 14px;
+    }
+    .code-tab {
+      flex: 1; padding: 9px 8px; text-align: center;
+      font-family: 'DM Sans', sans-serif; font-size: 13px;
+      background: transparent; color: var(--text2);
+      border: none; cursor: pointer; font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+    .code-tab.active { background: var(--bg3); color: var(--text); }
+
+    .code-box {
+      background: #fff; border-radius: var(--radius-sm);
+      padding: 20px 16px; text-align: center; margin-bottom: 14px;
+    }
+
+    /* BARCODE SVG */
+    .barcode-svg { display: block; margin: 0 auto; max-width: 100%; }
+    .barcode-num { font-family: 'DM Mono', monospace; font-size: 14px; color: #333; margin-top: 10px; letter-spacing: 2px; }
+
+    /* QR */
+    #qrCanvas { display: block; margin: 0 auto; max-width: 160px; image-rendering: pixelated; }
+
+    .pts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .pts-card { background: var(--bg3); border-radius: var(--radius-sm); padding: 12px 14px; }
+    .pts-card .v { font-size: 24px; font-weight: 700; }
+    .pts-card .l { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+    .notes-box {
+      background: var(--bg3); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 12px 14px;
+      font-size: 13px; color: var(--text2); line-height: 1.6;
+      margin-bottom: 14px; white-space: pre-wrap;
+    }
+
+    /* SCANNER */
+    #scannerOverlay {
+      position: fixed; inset: 0; background: #000;
+      z-index: 200; display: none; flex-direction: column;
+    }
+    #scannerOverlay.open { display: flex; }
+    #scanVideo {
+      width: 100%; height: 100%; object-fit: cover; flex: 1;
+    }
+    .scan-ui {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .scan-frame {
+      width: 260px; height: 160px;
+      border: 2px solid var(--accent);
+      border-radius: 16px;
+      box-shadow: 0 0 0 9999px rgba(0,0,0,0.55);
+      position: relative;
+    }
+    .scan-line {
+      position: absolute; left: 10px; right: 10px; height: 2px;
+      background: var(--accent); opacity: 0.7;
+      animation: scanline 2s linear infinite;
+    }
+    @keyframes scanline {
+      0% { top: 10px; } 100% { top: 140px; }
+    }
+    .scan-hint {
+      margin-top: 24px; font-size: 14px; color: rgba(255,255,255,0.7);
+      text-align: center; padding: 0 32px;
+    }
+    .scan-close {
+      position: absolute; top: calc(var(--safe-top) + 16px); left: 16px;
+      pointer-events: all; z-index: 10;
+      width: 40px; height: 40px;
+      background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; color: #fff; cursor: pointer; backdrop-filter: blur(8px);
+    }
+    .scan-status {
+      position: absolute; bottom: calc(var(--safe-bottom) + 30px);
+      left: 20px; right: 20px;
+      background: rgba(15,15,15,0.9); border-radius: 14px;
+      padding: 14px 18px; text-align: center;
+      backdrop-filter: blur(8px); pointer-events: none;
+    }
+    .scan-status .ss-title { font-size: 14px; font-weight: 600; color: var(--accent); }
+    .scan-status .ss-code { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text2); margin-top: 3px; }
+
+    /* TOAST */
+    #toast {
+      position: fixed; bottom: calc(var(--safe-bottom) + 90px); left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--bg3); border: 1px solid var(--border2);
+      color: var(--text); padding: 10px 18px;
+      border-radius: 999px; font-size: 13px; font-weight: 500;
+      opacity: 0; transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none; white-space: nowrap; z-index: 300;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <div class="header">
+    <h1>🪪 Carte</h1>
+    <div class="header-right">
+      <button class="fab" id="addFab" style="position:static;width:38px;height:38px;font-size:22px;box-shadow:none;background:var(--bg3);color:var(--text)">+</button>
+    </div>
+  </div>
+  <div class="search-wrap">
+    <div class="search-inner">
+      <svg width="15" height="15" viewBox="0 0 20 20" fill="none">
+        <circle cx="9" cy="9" r="6" stroke="white" stroke-width="1.8"/>
+        <path d="m14 14 4 4" stroke="white" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <input type="search" id="searchInput" placeholder="Cerca carta o negozio…" autocomplete="off"/>
+    </div>
+  </div>
+  <div class="cards-list" id="cardsList">
+    <div id="installBanner" class="installBanner">
+      <div class="ib-icon">📲</div>
+      <div class="ib-text">
+        <strong>Installa l'app</strong>
+        <span>Funziona offline, come un'app vera</span>
+      </div>
+      <button class="ib-btn" id="installBtn">Installa</button>
+    </div>
+    <div id="cardsContainer"></div>
+  </div>
+</div>
+
+<!-- FAB principale -->
+<button class="fab" id="mainFab">+</button>
+
+<!-- Scanner overlay -->
+<div id="scannerOverlay">
+  <video id="scanVideo" playsinline muted autoplay></video>
+  <div class="scan-ui">
+    <div class="scan-frame"><div class="scan-line"></div></div>
+    <div class="scan-hint">Inquadra il codice a barre o QR della carta fedeltà</div>
+  </div>
+  <button class="scan-close" id="scanClose">✕</button>
+  <div class="scan-status" id="scanStatus" style="display:none">
+    <div class="ss-title">✓ Codice rilevato!</div>
+    <div class="ss-code" id="scanResultCode"></div>
+  </div>
+</div>
+
+<!-- Add/Edit Sheet -->
+<div class="sheet-overlay" id="addSheet">
+  <div class="sheet" id="addSheetInner">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheetTitle">Nuova carta</div>
+
+    <div class="form-group">
+      <label>Nome negozio *</label>
+      <input type="text" id="fName" placeholder="es. Esselunga, Carrefour, Farmacia…"/>
+    </div>
+
+    <div class="form-group">
+      <label>Numero / codice *</label>
+      <button class="scan-btn" id="openScannerBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+          <rect x="7" y="7" width="3" height="10" rx="1"/>
+          <rect x="14" y="7" width="3" height="10" rx="1"/>
+        </svg>
+        Scansiona con la fotocamera
+      </button>
+      <input type="text" id="fCode" placeholder="oppure inserisci manualmente…" style="margin-top:8px"/>
+    </div>
+
+    <div class="form-group">
+      <label>Tipo codice</label>
+      <select id="fType">
+        <option value="barcode">Codice a barre (EAN / Code128)</option>
+        <option value="qr">QR code</option>
+        <option value="number">Solo numero</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>Punti / saldo</label>
+      <input type="number" id="fPoints" placeholder="es. 1250"/>
+    </div>
+
+    <div class="form-group">
+      <label>Note</label>
+      <textarea id="fNotes" placeholder="Scadenza, categoria, offerte attive…"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>Colore</label>
+      <div class="color-row" id="colorRow"></div>
+    </div>
+
+    <div class="form-group">
+      <label>Icona</label>
+      <div class="icon-row" id="iconRow"></div>
+    </div>
+
+    <button class="btn-save" id="btnSave">Salva carta</button>
+    <button class="btn-del" id="btnDel">Elimina carta</button>
+    <button class="btn-ghost" id="btnCancel">Annulla</button>
+  </div>
+</div>
+
+<!-- Detail Sheet -->
+<div class="sheet-overlay" id="detailSheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div id="detailContent"></div>
+    <button class="btn-ghost" id="btnCloseDetail">Chiudi</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────
+const DB_KEY = 'carteFidelity_v2';
+let cards = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+let editId = null;
+let selColor = '#3b82f6';
+let selIcon = '🛒';
+let activeTab = {};
+let deferredInstall = null;
+
+const COLORS = ['#ef4444','#f97316','#eab308','#22c55e','#10b981','#3b82f6','#6366f1','#a855f7','#ec4899','#64748b','#ffffff','#0f172a'];
+const ICONS  = ['🛒','🏪','💊','👗','🔧','🏋️','📚','🎮','🍕','✈️','🏠','💄','🐾','🥗','⛽','🏦','🧴','🍷','🎁','🧹'];
+
+function saveDB(){ localStorage.setItem(DB_KEY, JSON.stringify(cards)); }
+
+// ── RENDER LIST ───────────────────────────────────────────────────
+function renderList(q=''){
+  const container = document.getElementById('cardsContainer');
+  const filtered = q ? cards.filter(c =>
+    c.name.toLowerCase().includes(q.toLowerCase()) || c.code.includes(q)
+  ) : cards;
+
+  if(!filtered.length){
+    container.innerHTML = `<div class="empty">
+      <div class="empty-icon">🪪</div>
+      <div class="empty-title">${q ? 'Nessun risultato' : 'Nessuna carta'}</div>
+      <div class="empty-sub">${q ? 'Prova con un altro nome' : 'Tocca + per aggiungere la prima carta fedeltà'}</div>
+    </div>`;
+    return;
+  }
+
+  container.innerHTML = filtered.map(c => `
+    <div class="card-item" data-id="${c.id}" style="border-left-color:${c.color}">
+      <div class="card-logo" style="background:${c.color}22">${c.icon}</div>
+      <div class="card-info">
+        <div class="card-name">${c.name}</div>
+        <div class="card-num">${formatCode(c.code)}</div>
+        <div class="card-meta">
+          <span class="badge">${typeLabel(c.type)}</span>
+          ${c.points ? `<span class="badge pts">⭐ ${c.points} pt</span>` : ''}
+        </div>
+      </div>
+      <div class="card-arrow">›</div>
+    </div>`).join('');
+
+  container.querySelectorAll('.card-item').forEach(el =>
+    el.addEventListener('click', () => openDetail(el.dataset.id)));
+}
+
+function formatCode(c){ return c.replace(/(.{4})/g,'$1 ').trim(); }
+function typeLabel(t){ return t==='qr'?'QR Code':t==='number'?'Numero':'Barcode'; }
+
+// ── COLOR / ICON PICKERS ──────────────────────────────────────────
+function renderColorRow(){
+  document.getElementById('colorRow').innerHTML = COLORS.map(c =>
+    `<div class="cdot${c===selColor?' sel':''}" style="background:${c};border:2px solid ${c==='#ffffff'?'#555':'transparent'}" data-c="${c}"></div>`
+  ).join('');
+  document.querySelectorAll('.cdot').forEach(d => d.addEventListener('click', ()=>{ selColor=d.dataset.c; renderColorRow(); }));
+}
+function renderIconRow(){
+  document.getElementById('iconRow').innerHTML = ICONS.map(i =>
+    `<div class="ibox${i===selIcon?' sel':''}" data-i="${i}">${i}</div>`
+  ).join('');
+  document.querySelectorAll('.ibox').forEach(d => d.addEventListener('click', ()=>{ selIcon=d.dataset.i; renderIconRow(); }));
+}
+
+// ── BARCODE SVG ──────────────────────────────────────────────────
+function barcodeStrips(code){
+  const bars = [];
+  let x = 0;
+  const seed = code.split('').reduce((a,c,i)=>a+c.charCodeAt(0)*(i+1),0);
+  for(let i=0;i<90;i++){
+    const w = ((seed*1000003+i*4999+1)%3)+1;
+    const h = 60 + ((seed*7919+i*1009)%30);
+    bars.push(`<rect x="${x}" y="${(90-h)/2}" width="${w}" height="${h}" fill="#000"/>`);
+    x += w + ((seed+i*127)%2===0?1:0);
+  }
+  const totalW = x;
+  return `<svg class="barcode-svg" viewBox="0 0 ${totalW} 90" xmlns="http://www.w3.org/2000/svg" style="max-width:280px;height:70px">${bars.join('')}</svg>`;
+}
+
+// ── QR CODE (simple, visual) ─────────────────────────────────────
+function qrGrid(code){
+  const s = 21;
+  const seed = code.split('').reduce((a,c,i)=>a+c.charCodeAt(0)*(i+7),13);
+  const cells = [];
+  for(let r=0;r<s;r++) for(let c=0;c<s;c++){
+    const finder = (r<7&&c<7)||(r<7&&c>13)||(r>13&&c<7);
+    const timing = (r===6||c===6)&&!finder;
+    let dark = finder || timing;
+    if(!dark){ const v=(seed*(r*s+c+1)*6271+r*c*997)%100; dark=v>46; }
+    cells.push(dark?'1':'0');
+  }
+  const size = 160;
+  const cell = size/s;
+  const rects = cells.map((v,i)=>v==='1'?`<rect x="${(i%s)*cell}" y="${Math.floor(i/s)*cell}" width="${cell}" height="${cell}" fill="#000"/>`:''  ).join('');
+  return `<svg viewBox="0 0 ${size} ${size}" xmlns="http://www.w3.org/2000/svg" style="width:140px;height:140px;display:block;margin:0 auto">${rects}</svg>`;
+}
+
+// ── DETAIL ────────────────────────────────────────────────────────
+function openDetail(id){
+  const c = cards.find(x=>x.id===id);
+  if(!c) return;
+  if(!activeTab[id]) activeTab[id] = c.type||'barcode';
+  renderDetailContent(c);
+  openSheet('detailSheet');
+}
+
+function renderDetailContent(c){
+  const tab = activeTab[c.id]||'barcode';
+  let codeHTML='';
+  if(tab==='barcode'){
+    codeHTML=`<div class="code-box">${barcodeStrips(c.code)}<div class="barcode-num">${c.code}</div></div>`;
+  } else if(tab==='qr'){
+    codeHTML=`<div class="code-box">${qrGrid(c.code)}<div class="barcode-num" style="margin-top:8px">${c.code}</div></div>`;
+  } else {
+    codeHTML=`<div class="code-box" style="padding:28px"><div style="font-family:'DM Mono',monospace;font-size:26px;font-weight:600;color:#111;letter-spacing:3px">${c.code}</div></div>`;
+  }
+
+  const tabs = `<div class="code-tabs">
+    <button class="code-tab${tab==='barcode'?' active':''}" onclick="switchTab('${c.id}','barcode')">Barcode</button>
+    <button class="code-tab${tab==='qr'?' active':''}" onclick="switchTab('${c.id}','qr')">QR</button>
+    <button class="code-tab${tab==='number'?' active':''}" onclick="switchTab('${c.id}','number')">Numero</button>
+  </div>`;
+
+  document.getElementById('detailContent').innerHTML = `
+    <div class="card-hero" style="background:${c.color}18;border:1px solid ${c.color}30">
+      <div class="hero-icon">${c.icon}</div>
+      <div class="hero-name" style="color:${c.color}">${c.name}</div>
+      <div class="hero-num">${c.code}</div>
+    </div>
+    ${c.points?`<div class="pts-row"><div class="pts-card"><div class="v" style="color:${c.color}">${c.points}</div><div class="l">Punti fedeltà</div></div><div class="pts-card"><div class="v">🏷️</div><div class="l">${typeLabel(c.type)}</div></div></div>`:''}
+    ${tabs}
+    ${codeHTML}
+    ${c.notes?`<div class="notes-box">${c.notes}</div>`:''}
+    <button class="btn-ghost" onclick="openEdit('${c.id}')" style="margin-bottom:4px">✏️ Modifica carta</button>
+  `;
+}
+
+window.switchTab = (id, tab)=>{
+  activeTab[id]=tab;
+  const c = cards.find(x=>x.id===id);
+  if(c) renderDetailContent(c);
+};
+
+// ── EDIT ──────────────────────────────────────────────────────────
+window.openEdit = (id)=>{
+  closeSheet('detailSheet');
+  setTimeout(()=>{
+    const c = cards.find(x=>x.id===id);
+    editId = id; selColor=c.color; selIcon=c.icon;
+    document.getElementById('fName').value = c.name;
+    document.getElementById('fCode').value = c.code;
+    document.getElementById('fType').value = c.type||'barcode';
+    document.getElementById('fPoints').value = c.points||'';
+    document.getElementById('fNotes').value = c.notes||'';
+    document.getElementById('sheetTitle').textContent = 'Modifica carta';
+    document.getElementById('btnDel').style.display='block';
+    renderColorRow(); renderIconRow();
+    openSheet('addSheet');
+  }, 200);
+};
+
+// ── SAVE / DELETE ─────────────────────────────────────────────────
+document.getElementById('btnSave').addEventListener('click',()=>{
+  const name = document.getElementById('fName').value.trim();
+  const code = document.getElementById('fCode').value.trim();
+  if(!name||!code){ showToast('⚠️ Inserisci nome e codice'); return; }
+  const card = {
+    id: editId||Date.now().toString(),
+    name, code,
+    type: document.getElementById('fType').value,
+    points: document.getElementById('fPoints').value,
+    notes: document.getElementById('fNotes').value,
+    color: selColor, icon: selIcon
+  };
+  if(editId){ const i=cards.findIndex(x=>x.id===editId); cards[i]=card; }
+  else { cards.push(card); }
+  saveDB(); renderList(document.getElementById('searchInput').value);
+  closeSheet('addSheet');
+  showToast(editId?'✅ Carta aggiornata':'✅ Carta aggiunta');
+  editId=null;
+});
+
+document.getElementById('btnDel').addEventListener('click',()=>{
+  if(!confirm('Eliminare questa carta?')) return;
+  cards = cards.filter(x=>x.id!==editId);
+  saveDB(); renderList();
+  closeSheet('addSheet');
+  showToast('🗑️ Carta eliminata');
+  editId=null;
+});
+
+document.getElementById('btnCancel').addEventListener('click',()=>{ closeSheet('addSheet'); editId=null; });
+document.getElementById('btnCloseDetail').addEventListener('click',()=>closeSheet('detailSheet'));
+
+// ── ADD NEW ───────────────────────────────────────────────────────
+function openAddSheet(){
+  editId=null; selColor=COLORS[5]; selIcon=ICONS[0];
+  document.getElementById('fName').value='';
+  document.getElementById('fCode').value='';
+  document.getElementById('fType').value='barcode';
+  document.getElementById('fPoints').value='';
+  document.getElementById('fNotes').value='';
+  document.getElementById('sheetTitle').textContent='Nuova carta';
+  document.getElementById('btnDel').style.display='none';
+  renderColorRow(); renderIconRow();
+  openSheet('addSheet');
+}
+document.getElementById('mainFab').addEventListener('click', openAddSheet);
+document.getElementById('addFab').addEventListener('click', openAddSheet);
+
+// ── SHEETS ────────────────────────────────────────────────────────
+function openSheet(id){
+  document.getElementById(id).classList.add('open');
+  document.getElementById(id).addEventListener('click', function self(e){
+    if(e.target===this){ closeSheet(id); this.removeEventListener('click',self); }
+  });
+}
+function closeSheet(id){ document.getElementById(id).classList.remove('open'); }
+
+// ── SEARCH ────────────────────────────────────────────────────────
+document.getElementById('searchInput').addEventListener('input', e => renderList(e.target.value));
+
+// ── TOAST ─────────────────────────────────────────────────────────
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2400);
+}
+
+// ── SCANNER ──────────────────────────────────────────────────────
+let scanStream=null, scanAnimId=null;
+
+document.getElementById('openScannerBtn').addEventListener('click', startScanner);
+document.getElementById('scanClose').addEventListener('click', stopScanner);
+
+async function startScanner(){
+  const overlay = document.getElementById('scannerOverlay');
+  overlay.classList.add('open');
+  document.getElementById('scanStatus').style.display='none';
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode:'environment', width:{ideal:1280}, height:{ideal:720} }
+    });
+    const video = document.getElementById('scanVideo');
+    video.srcObject = scanStream;
+    await video.play();
+    scanLoop();
+  } catch(e){
+    stopScanner();
+    showToast('❌ Fotocamera non disponibile');
+  }
+}
+
+function stopScanner(){
+  if(scanStream){ scanStream.getTracks().forEach(t=>t.stop()); scanStream=null; }
+  if(scanAnimId){ cancelAnimationFrame(scanAnimId); scanAnimId=null; }
+  document.getElementById('scannerOverlay').classList.remove('open');
+}
+
+function scanLoop(){
+  const video = document.getElementById('scanVideo');
+  if(!scanStream){ return; }
+  if(video.readyState >= 2){
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth||640;
+    canvas.height = video.videoHeight||480;
+    canvas.getContext('2d').drawImage(video,0,0);
+    try {
+      // Use BarcodeDetector API if available
+      if('BarcodeDetector' in window){
+        const bd = new BarcodeDetector({ formats: ['ean_13','ean_8','code_128','code_39','qr_code','data_matrix','pdf417','aztec','itf','upc_a','upc_e'] });
+        bd.detect(canvas).then(barcodes => {
+          if(barcodes.length){
+            const code = barcodes[0].rawValue;
+            const type = barcodes[0].format;
+            onCodeDetected(code, type.includes('qr')||type.includes('matrix')||type.includes('aztec')?'qr':'barcode');
+            return;
+          }
+          scanAnimId = requestAnimationFrame(scanLoop);
+        }).catch(()=>{ scanAnimId=requestAnimationFrame(scanLoop); });
+        return;
+      }
+    } catch(e){}
+  }
+  scanAnimId = requestAnimationFrame(scanLoop);
+}
+
+function onCodeDetected(code, type){
+  document.getElementById('scanResultCode').textContent = code;
+  document.getElementById('scanStatus').style.display='block';
+  // Vibrate
+  if(navigator.vibrate) navigator.vibrate([100,50,100]);
+  setTimeout(()=>{
+    stopScanner();
+    document.getElementById('fCode').value = code;
+    document.getElementById('fType').value = type||'barcode';
+    showToast('📷 Codice acquisito!');
+  }, 700);
+}
+
+// ── PWA INSTALL ──────────────────────────────────────────────────
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  document.getElementById('installBanner').classList.add('show');
+});
+
+document.getElementById('installBtn').addEventListener('click', async()=>{
+  if(!deferredInstall) return;
+  deferredInstall.prompt();
+  const { outcome } = await deferredInstall.userChoice;
+  if(outcome==='accepted'){
+    document.getElementById('installBanner').classList.remove('show');
+    showToast('🎉 App installata!');
+  }
+  deferredInstall=null;
+});
+
+window.addEventListener('appinstalled', ()=>{
+  document.getElementById('installBanner').classList.remove('show');
+});
+
+// ── INIT ─────────────────────────────────────────────────────────
+renderList();
+</script>
+
+<!-- Service Worker -->
+<script>
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js')
+    .then(()=>console.log('SW registered'))
+    .catch(e=>console.warn('SW error',e));
+}
+</script>
+</body>
+</html>
